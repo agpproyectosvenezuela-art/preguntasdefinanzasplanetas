@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>El Tablero del Dinero 💰</title>
+<style>
+  :root{
+    --azul:#2D6CDF; --azul-osc:#1B4FB0; --amar:#FFD93D; --verde:#3DCB7A;
+    --rojo:#FF6B6B; --morado:#9B6BFF; --naranja:#FF9F45; --rosa:#FF7AB8;
+    --fondo:#0E2A5E; --panel:#14387A; --texto:#FFFFFF;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:"Comic Sans MS","Segoe UI Rounded","Baloo 2",system-ui,sans-serif;
+    background:radial-gradient(circle at 50% 0%, #1B4FB0 0%, var(--fondo) 70%);
+    color:var(--texto); min-height:100vh; overflow-x:hidden;
+    display:flex; flex-direction:column; align-items:center;
+    padding:10px; user-select:none;
+  }
+  /* ---- HUD ---- */
+  #hud{
+    width:100%; max-width:1100px; display:flex; flex-wrap:wrap; gap:8px;
+    align-items:center; justify-content:space-between; margin-bottom:10px;
+    background:var(--panel); border-radius:18px; padding:10px 16px;
+    box-shadow:0 6px 0 var(--azul-osc);
+  }
+  .hud-bloque{display:flex; align-items:center; gap:8px; font-size:18px; font-weight:bold;}
+  #marcador-puntos{
+    background:var(--amar); color:#5A4500; border-radius:12px; padding:4px 14px;
+    font-size:22px; min-width:70px; text-align:center; display:inline-block;
+  }
+  .estrellas{font-size:24px; letter-spacing:2px;}
+  .estrella{opacity:.35; transition:transform .3s;}
+  .estrella.llena{opacity:1; animation:pop .4s ease;}
+  #nivel-info{font-size:16px;}
+  .btn-icono{
+    background:var(--morado); border:none; color:#fff; font-size:20px;
+    width:46px; height:46px; border-radius:50%; cursor:pointer;
+    box-shadow:0 4px 0 #6E40D6; transition:transform .1s;
+  }
+  .btn-icono:active{transform:translateY(3px); box-shadow:0 1px 0 #6E40D6;}
+  .pop{animation:pop .35s ease;}
+  @keyframes pop{0%{transform:scale(1);}50%{transform:scale(1.5);color:var(--rojo);}100%{transform:scale(1);}}
+
+  h1{font-size:clamp(24px,5vw,40px); text-shadow:0 3px 0 var(--azul-osc); margin:6px 0 12px; text-align:center;}
+  .sub{font-size:16px; opacity:.85; margin-bottom:10px; text-align:center;}
+
+  /* ---- Tablero ---- */
+  #tablero{
+    width:100%; max-width:1100px; display:grid; gap:8px;
+    grid-template-columns:repeat(5,1fr); margin-bottom:14px;
+  }
+  .cat{
+    background:var(--azul-osc); border-radius:14px; padding:12px 6px;
+    text-align:center; font-size:clamp(11px,2.2vw,17px); font-weight:bold;
+    min-height:64px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow:0 5px 0 #0D2E6E;
+  }
+  .cat .emoji{font-size:clamp(20px,4vw,30px);}
+  .celda{
+    background:linear-gradient(180deg,var(--azul) 0%, var(--azul-osc) 100%);
+    border-radius:14px; min-height:64px; display:flex; align-items:center; justify-content:center;
+    font-size:clamp(16px,3.5vw,26px); font-weight:bold; color:var(--amar);
+    cursor:pointer; box-shadow:0 5px 0 #0D2E6E; transition:transform .12s, filter .12s;
+  }
+  .celda:active{transform:translateY(3px); box-shadow:0 2px 0 #0D2E6E;}
+  .celda.usada{
+    background:#0A1F45; color:#3A5388; cursor:default; box-shadow:none;
+    transform:none; font-size:26px;
+  }
+  .celda.usada:active{transform:none;}
+
+  /* ---- Modal pregunta ---- */
+  #overlay{
+    position:fixed; inset:0; background:rgba(6,18,46,.85); display:none;
+    align-items:center; justify-content:center; padding:14px; z-index:20;
+  }
+  #overlay.activo{display:flex;}
+  #carta{
+    background:linear-gradient(180deg,#fff 0%, #EAF1FF 100%); color:#13264F;
+    border-radius:24px; padding:22px; width:100%; max-width:560px;
+    box-shadow:0 12px 0 rgba(0,0,0,.3); text-align:center; animation:entra .3s ease;
+  }
+  @keyframes entra{from{transform:scale(.7);opacity:0;}to{transform:scale(1);opacity:1;}}
+  #carta .cat-pill{
+    display:inline-block; background:var(--morado); color:#fff; border-radius:20px;
+    padding:4px 16px; font-size:14px; font-weight:bold; margin-bottom:10px;
+  }
+  #carta .valor{font-size:30px; color:var(--naranja); font-weight:bold;}
+  #pregunta{font-size:clamp(19px,4vw,26px); font-weight:bold; margin:12px 0 18px; line-height:1.35;}
+  #opciones{display:grid; gap:10px;}
+  .opcion{
+    background:var(--azul); color:#fff; border:none; border-radius:16px;
+    padding:16px; font-size:clamp(16px,3.5vw,21px); font-weight:bold; cursor:pointer;
+    font-family:inherit; box-shadow:0 5px 0 var(--azul-osc); transition:transform .1s;
+  }
+  .opcion:active{transform:translateY(3px); box-shadow:0 2px 0 var(--azul-osc);}
+  .opcion.ok{background:var(--verde); box-shadow:0 5px 0 #28a05c; animation:pop .4s;}
+  .opcion.mal{background:var(--rojo); box-shadow:0 5px 0 #d24b4b;}
+  .opcion:disabled{cursor:default;}
+
+  /* ---- Burbuja feedback ---- */
+  #burbuja-feedback{
+    position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) scale(.6);
+    background:#fff; color:#13264F; padding:18px 30px; border-radius:24px;
+    font-size:28px; font-weight:bold; opacity:0; pointer-events:none; z-index:40;
+    transition:transform .25s, opacity .25s; box-shadow:0 8px 24px rgba(0,0,0,.4); text-align:center;
+  }
+  #burbuja-feedback.visible{opacity:1; transform:translate(-50%,-50%) scale(1);}
+  #burbuja-feedback.ok{background:var(--verde); color:#fff;}
+  #burbuja-feedback.pista{background:var(--amar); color:#5A4500;}
+
+  /* ---- Notificación logro ---- */
+  #logro-noti{
+    position:fixed; top:18px; left:50%; transform:translateX(-50%) translateY(-150px);
+    background:linear-gradient(90deg,var(--amar),var(--naranja)); color:#5A3400;
+    padding:14px 24px; border-radius:18px; font-size:18px; font-weight:bold; z-index:50;
+    box-shadow:0 8px 24px rgba(0,0,0,.4); transition:transform .5s ease; text-align:center;
+  }
+  #logro-noti.show{transform:translateX(-50%) translateY(0);}
+
+  /* ---- Pantallas ---- */
+  .pantalla{
+    position:fixed; inset:0; background:radial-gradient(circle at 50% 30%, #1B4FB0, var(--fondo));
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px; text-align:center; z-index:30; gap:14px;
+  }
+  .oculto{display:none !important;}
+  .btn-grande{
+    background:var(--verde); color:#fff; border:none; border-radius:20px;
+    padding:18px 40px; font-size:24px; font-weight:bold; cursor:pointer;
+    font-family:inherit; box-shadow:0 7px 0 #28a05c; transition:transform .1s;
+  }
+  .btn-grande:active{transform:translateY(4px); box-shadow:0 3px 0 #28a05c;}
+  .btn-sec{background:var(--morado); box-shadow:0 7px 0 #6E40D6;}
+  .btn-sec:active{box-shadow:0 3px 0 #6E40D6;}
+  .info-reglas{font-size:18px; max-width:520px; line-height:1.5; opacity:.95;}
+  #medallas-finales{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; max-width:560px;}
+  .medalla{background:var(--panel); border-radius:14px; padding:10px 14px; font-size:15px; opacity:.4;}
+  .medalla.ganada{opacity:1; box-shadow:0 4px 0 var(--azul-osc);}
+  .medalla .ic{font-size:24px; display:block;}
+  #panel-logros{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-bottom:6px;}
+  .mini-logro{font-size:22px; opacity:.3;}
+  .mini-logro.on{opacity:1; animation:pop .4s;}
+  .nube{position:fixed; font-size:40px; opacity:.15; z-index:0; pointer-events:none;}
+</style>
+</head>
+<body>
+
+<!-- ===== PANTALLA INICIO ===== -->
+<div id="pantalla-inicio" class="pantalla">
+  <div style="font-size:70px">💰🪙💵</div>
+  <h1>El Tablero del Dinero</h1>
+  <p class="sub">Un juego tipo concurso para aprender sobre el dinero</p>
+  <p class="info-reglas">
+    Elige una casilla del tablero y responde el reto.<br>
+    ¡Cuanto más vale la casilla, más puntos ganas! 🌟<br>
+    Completa los <b>30 tableros</b> (¡150 retos!) y hazte un Gran Maestro del dinero.
+  </p>
+  <button class="btn-grande" id="btn-jugar">¡A jugar! 🎮</button>
+  <button class="btn-grande btn-sec" id="btn-sonido-inicio">🔊 Sonido: Activado</button>
+</div>
+
+<!-- ===== JUEGO ===== -->
+<div id="juego" class="oculto">
+  <div id="hud">
+    <div class="hud-bloque">💰 <span id="marcador-puntos">0</span></div>
+    <div class="hud-bloque"><span class="estrellas" id="estrellas-hud">
+      <span class="estrella">★</span><span class="estrella">★</span><span class="estrella">★</span>
+    </span></div>
+    <div class="hud-bloque" id="nivel-info">Tablero 1 de 6</div>
+    <div class="hud-bloque" id="panel-logros"></div>
+    <div class="hud-bloque">
+      <button class="btn-icono" id="btn-mute" title="Sonido">🔊</button>
+      <button class="btn-icono" id="btn-reiniciar" title="Reiniciar" style="background:var(--rojo);box-shadow:0 4px 0 #c94d4d;">🔄</button>
+    </div>
+  </div>
+
+  <h1 id="titulo-tablero">Tablero 1: El Dinero</h1>
+  <p class="sub" id="mision">Tu misión: toca una casilla y resuelve el reto 👆</p>
+
+  <div id="tablero"></div>
+</div>
+
+<!-- ===== MODAL PREGUNTA ===== -->
+<div id="overlay">
+  <div id="carta">
+    <div class="cat-pill" id="carta-cat">Categoría</div>
+    <div class="valor" id="carta-valor">100</div>
+    <div id="pregunta">Pregunta</div>
+    <div id="opciones"></div>
+  </div>
+</div>
+
+<!-- ===== PANTALLA FINAL ===== -->
+<div id="pantalla-final" class="pantalla oculto">
+  <div style="font-size:64px" id="emoji-final">🏆</div>
+  <h1 id="titulo-final">¡Lo lograste!</h1>
+  <p class="sub" id="puntos-final">Conseguiste 0 puntos</p>
+  <p class="info-reglas" id="mensaje-final"></p>
+  <div id="medallas-finales"></div>
+  <button class="btn-grande" id="btn-otra-vez">Jugar otra vez 🔄</button>
+</div>
+
+<div id="burbuja-feedback"></div>
+<div id="logro-noti"></div>
+
+<script>
+/* ====================== SONIDO (Web Audio) ====================== */
+let sonidoOn = true;
+let audioCtx = null;
+function asegurarAudio(){
+  if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+  if(audioCtx.state === 'suspended'){ audioCtx.resume(); }
+}
+function tono(freq, dur, tipo='sine', vol=0.18){
+  if(!sonidoOn) return;
+  asegurarAudio();
+  const osc = audioCtx.createOscillator();
+  const gan = audioCtx.createGain();
+  osc.type = tipo; osc.frequency.value = freq;
+  osc.connect(gan); gan.connect(audioCtx.destination);
+  gan.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gan.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+function sonAcierto(){ tono(660,0.12); setTimeout(()=>tono(880,0.18),110); }
+function sonError(){ tono(200,0.25,'triangle'); }
+function sonClick(){ tono(440,0.07,'square',0.1); }
+function sonLogro(){ tono(523,0.12); setTimeout(()=>tono(659,0.12),120); setTimeout(()=>tono(784,0.25),240); }
+function sonGanar(){ [523,587,659,784,1046].forEach((f,i)=>setTimeout(()=>tono(f,0.22),i*140)); }
+function sonMoneda(){ tono(990,0.06,'square',0.12); setTimeout(()=>tono(1320,0.1,'square',0.12),60); }
+
+/* ====================== DATOS DEL JUEGO ====================== */
+/* 6 tableros temáticos. Cada tablero: 5 categorías x 1 reto = celdas con valores.
+   Para llegar a 30+ retos usamos varias categorías por tablero con valores crecientes. */
+const TABLEROS = [
+  {
+    titulo:"Tablero 1: ¿Qué es el dinero?",
+    categorias:[
+      {nombre:"Monedas", emoji:"🪙", retos:[
+        {v:100,p:"¿Qué usamos para comprar cosas en la tienda?",o:["Dinero 💵","Piedras 🪨","Hojas 🍃"],c:0,pista:"Lo que sacas de tu alcancía 🐷"},
+      ]},
+      {nombre:"Billetes", emoji:"💵", retos:[
+        {v:200,p:"¿De qué material suele estar hecho un billete?",o:["Papel especial 📄","Chocolate 🍫","Cristal 🔮"],c:0,pista:"¡No te lo comas! Se rompe fácil"},
+      ]},
+      {nombre:"Comprar", emoji:"🛒", retos:[
+        {v:300,p:"Si una galleta cuesta 1 moneda y tienes 3, ¿cuántas galletas compras?",o:["3 galletas 🍪","1 galleta","10 galletas"],c:0,pista:"Cada galleta = 1 moneda"},
+      ]},
+      {nombre:"Valor", emoji:"⚖️", retos:[
+        {v:400,p:"¿Qué cuesta MÁS dinero normalmente?",o:["Una bicicleta 🚲","Un caramelo 🍬","Un lápiz ✏️"],c:0,pista:"Piensa en lo más grande"},
+      ]},
+      {nombre:"Trueque", emoji:"🤝", retos:[
+        {v:500,p:"Antes del dinero, la gente cambiaba cosas. ¿Cómo se llama eso?",o:["Trueque 🔄","Magia ✨","Regalo 🎁"],c:0,pista:"Es cambiar una cosa por otra"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 2: El Ahorro",
+    categorias:[
+      {nombre:"Alcancía", emoji:"🐷", retos:[
+        {v:100,p:"¿Dónde guardas tus monedas en casa?",o:["En la alcancía 🐷","En la basura 🗑️","En el horno 🔥"],c:0,pista:"Es un cerdito muy famoso"},
+      ]},
+      {nombre:"Sumar", emoji:"➕", retos:[
+        {v:200,p:"Ahorras 2 monedas hoy y 3 mañana. ¿Cuántas tienes?",o:["5 monedas","1 moneda","23 monedas"],c:0,pista:"2 + 3 = ?"},
+      ]},
+      {nombre:"Paciencia", emoji:"⏳", retos:[
+        {v:300,p:"Quieres un juguete caro. ¿Qué haces?",o:["Ahorro poco a poco 🐷","Lo cojo sin pagar 🚫","Lloro hasta tenerlo 😭"],c:0,pista:"Ahorrar es esperar con paciencia"},
+      ]},
+      {nombre:"Meta", emoji:"🎯", retos:[
+        {v:400,p:"Una 'meta de ahorro' es...",o:["Algo que quiero comprar 🎯","Un partido de fútbol ⚽","Una comida 🍝"],c:0,pista:"Es para qué guardas el dinero"},
+      ]},
+      {nombre:"Tiempo", emoji:"📅", retos:[
+        {v:500,p:"Ahorras 1 moneda cada día. ¿Cuántas en 1 semana (7 días)?",o:["7 monedas","2 monedas","100 monedas"],c:0,pista:"1 por día durante 7 días"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 3: Ganar Dinero",
+    categorias:[
+      {nombre:"Trabajo", emoji:"👷", retos:[
+        {v:100,p:"¿Cómo consiguen dinero los adultos normalmente?",o:["Trabajando 👷","Durmiendo 😴","Saltando 🦘"],c:0,pista:"Van cada día a su trabajo"},
+      ]},
+      {nombre:"Ayudar", emoji:"🧹", retos:[
+        {v:200,p:"Una forma de ganar tu propia paga es...",o:["Ayudar en casa 🧹","Romper cosas 💥","Esconderte 🙈"],c:0,pista:"Las tareas merecen recompensa"},
+      ]},
+      {nombre:"Vender", emoji:"🍋", retos:[
+        {v:300,p:"Pones un puesto de limonada. Recibes dinero cuando alguien...",o:["Compra un vaso 🍋","Pasa caminando 🚶","Te saluda 👋"],c:0,pista:"Solo cuando te pagan"},
+      ]},
+      {nombre:"Esfuerzo", emoji:"💪", retos:[
+        {v:400,p:"Si trabajas más horas, normalmente ganas...",o:["Más dinero 💰","Menos dinero","Cero dinero"],c:0,pista:"Más esfuerzo, más recompensa"},
+      ]},
+      {nombre:"Talento", emoji:"🎨", retos:[
+        {v:500,p:"Dibujas genial. Podrías ganar dinero...",o:["Vendiendo tus dibujos 🎨","Escondiéndolos 📦","Borrándolos ❌"],c:0,pista:"Comparte tu talento con otros"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 4: Gastar con Cabeza",
+    categorias:[
+      {nombre:"Necesito", emoji:"🍎", retos:[
+        {v:100,p:"¿Cuál es algo que NECESITAS de verdad?",o:["Comida 🍎","Un tercer juguete igual 🧸","Mil caramelos 🍬"],c:0,pista:"Sin esto no puedes vivir bien"},
+      ]},
+      {nombre:"Quiero", emoji:"🎮", retos:[
+        {v:200,p:"¿Cuál es un 'capricho' (algo que quieres pero no necesitas)?",o:["Un videojuego nuevo 🎮","Agua para beber 💧","Ropa de abrigo 🧥"],c:0,pista:"Es divertido, pero puedes vivir sin él"},
+      ]},
+      {nombre:"Comparar", emoji:"🔍", retos:[
+        {v:300,p:"Dos juguetes iguales: uno cuesta 5 y otro 8. ¿Cuál eliges?",o:["El de 5 💰","El de 8","Ninguno y lloro"],c:0,pista:"El más barato si son iguales"},
+      ]},
+      {nombre:"Presupuesto", emoji:"📝", retos:[
+        {v:400,p:"Tienes 10 monedas. Un juguete cuesta 15. ¿Puedes comprarlo hoy?",o:["No, me faltan 5 ❌","Sí, claro ✅","Sí, son gratis"],c:0,pista:"10 es menos que 15"},
+      ]},
+      {nombre:"Vuelto", emoji:"🔁", retos:[
+        {v:500,p:"Pagas con 10 una cosa que cuesta 7. ¿Cuánto te devuelven?",o:["3 monedas","17 monedas","0 monedas"],c:0,pista:"10 - 7 = ?"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 5: El Banco",
+    categorias:[
+      {nombre:"Guardar", emoji:"🏦", retos:[
+        {v:100,p:"¿Dónde guardan los adultos mucho dinero de forma segura?",o:["En el banco 🏦","Bajo la lluvia 🌧️","En el mar 🌊"],c:0,pista:"Es un edificio muy seguro"},
+      ]},
+      {nombre:"Tarjeta", emoji:"💳", retos:[
+        {v:200,p:"¿Para qué sirve una tarjeta del banco?",o:["Pagar sin monedas 💳","Jugar a las cartas 🃏","Abrir puertas 🚪"],c:0,pista:"La pasan en la tienda para pagar"},
+      ]},
+      {nombre:"Seguro", emoji:"🔒", retos:[
+        {v:300,p:"El dinero en el banco está...",o:["Protegido y seguro 🔒","En peligro siempre","Hecho de papel"],c:0,pista:"Por eso lo guardan ahí"},
+      ]},
+      {nombre:"Ahorro+", emoji:"📈", retos:[
+        {v:400,p:"Si dejas tu dinero ahorrado, con el tiempo puede...",o:["Crecer un poquito 📈","Desaparecer 💨","Convertirse en piedra"],c:0,pista:"El banco a veces te da un extra"},
+      ]},
+      {nombre:"Cajero", emoji:"🏧", retos:[
+        {v:500,p:"La máquina que da billetes en la calle se llama...",o:["Cajero automático 🏧","Tostadora 🍞","Lavadora 🧺"],c:0,pista:"Sacas dinero con la tarjeta"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 6: ¡Experto del Dinero!",
+    categorias:[
+      {nombre:"Repaso", emoji:"🧠", retos:[
+        {v:100,p:"Para tener un juguete caro, lo mejor es...",o:["Ahorrar con paciencia 🐷","Pedirlo gritando 📣","Olvidarlo 💭"],c:0,pista:"Lo aprendimos en el Tablero 2"},
+      ]},
+      {nombre:"Reciclar", emoji:"♻️", retos:[
+        {v:200,p:"Una forma lista de ganar monedas es vender cosas que ya no usas...",o:["En buen estado ♻️","Rotas y feas 🗑️","Que no son tuyas 🚫"],c:0,pista:"Reusar es inteligente"},
+      ]},
+      {nombre:"Compartir", emoji:"❤️", retos:[
+        {v:300,p:"Tener dinero también permite...",o:["Ayudar a otros ❤️","Ser malo 😈","Esconderse 🙈"],c:0,pista:"Donar es algo bonito"},
+      ]},
+      {nombre:"Doble", emoji:"✖️", retos:[
+        {v:400,p:"Tienes 4 monedas y ganas el DOBLE. ¿Cuántas tienes ahora?",o:["8 monedas","6 monedas","2 monedas"],c:0,pista:"El doble de 4 es 4 + 4"},
+      ]},
+      {nombre:"Gran reto", emoji:"🌟", retos:[
+        {v:500,p:"El mejor consejo del dinero es:",o:["Ahorrar, gastar con cabeza y compartir 🌟","Gastarlo todo ya 💸","Tirarlo a la basura 🗑️"],c:0,pista:"¡Es todo lo que aprendiste junto!"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 7: Las Monedas del Mundo",
+    categorias:[
+      {nombre:"Euro", emoji:"💶", retos:[
+        {v:100,p:"El dinero que se usa en muchos países de Europa se llama...",o:["Euro 💶","Galleta 🍪","Estrella ⭐"],c:0,pista:"Empieza con la letra E"},
+      ]},
+      {nombre:"Dólar", emoji:"💵", retos:[
+        {v:200,p:"El dinero de Estados Unidos se llama...",o:["Dólar 💵","Botón","Caracol 🐌"],c:0,pista:"Lo ves mucho en las películas"},
+      ]},
+      {nombre:"Símbolos", emoji:"🔣", retos:[
+        {v:300,p:"El símbolo $ representa...",o:["Dinero 💰","Una serpiente 🐍","Una letra S común"],c:0,pista:"Se pone al lado de los precios"},
+      ]},
+      {nombre:"Cambio", emoji:"🌍", retos:[
+        {v:400,p:"Si viajas a otro país, a veces tienes que...",o:["Cambiar tu dinero 🔄","Regalar tu dinero","Comerte el dinero"],c:0,pista:"Cada país usa su propio dinero"},
+      ]},
+      {nombre:"Colección", emoji:"📀", retos:[
+        {v:500,p:"Guardar monedas de muchos países es un...",o:["Hobby de coleccionar 📀","Castigo","Secreto prohibido"],c:0,pista:"Es divertido juntar cosas distintas"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 8: Suma de Monedas",
+    categorias:[
+      {nombre:"Dos+dos", emoji:"➕", retos:[
+        {v:100,p:"Tienes 2 monedas y encuentras 2 más. ¿Cuántas tienes?",o:["4 monedas","1 moneda","20 monedas"],c:0,pista:"2 + 2 = ?"},
+      ]},
+      {nombre:"Cinco", emoji:"🖐️", retos:[
+        {v:200,p:"3 monedas más 2 monedas son...",o:["5 monedas","6 monedas","1 moneda"],c:0,pista:"Cuenta con los dedos"},
+      ]},
+      {nombre:"Decena", emoji:"🔟", retos:[
+        {v:300,p:"Tienes 5 y ganas otras 5. ¿Cuántas en total?",o:["10 monedas","7 monedas","2 monedas"],c:0,pista:"5 + 5 hace una decena"},
+      ]},
+      {nombre:"Triple", emoji:"3️⃣", retos:[
+        {v:400,p:"3 cajas con 3 monedas cada una son...",o:["9 monedas","6 monedas","3 monedas"],c:0,pista:"3 + 3 + 3"},
+      ]},
+      {nombre:"Gran suma", emoji:"💯", retos:[
+        {v:500,p:"Ahorras 10 monedas cada semana. ¿Cuántas en 2 semanas?",o:["20 monedas","12 monedas","2 monedas"],c:0,pista:"10 + 10"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 9: Resta y Vuelto",
+    categorias:[
+      {nombre:"Gasté", emoji:"➖", retos:[
+        {v:100,p:"Tienes 5 monedas y gastas 2. ¿Cuántas quedan?",o:["3 monedas","7 monedas","0 monedas"],c:0,pista:"5 - 2 = ?"},
+      ]},
+      {nombre:"Vuelto", emoji:"🔁", retos:[
+        {v:200,p:"Pagas con 10 algo que cuesta 6. ¿Cuánto te devuelven?",o:["4 monedas","16 monedas","6 monedas"],c:0,pista:"10 - 6"},
+      ]},
+      {nombre:"Mitad", emoji:"½", retos:[
+        {v:300,p:"Tienes 8 monedas y gastas la mitad. ¿Cuántas quedan?",o:["4 monedas","8 monedas","2 monedas"],c:0,pista:"La mitad de 8"},
+      ]},
+      {nombre:"Justo", emoji:"🎯", retos:[
+        {v:400,p:"Algo cuesta 7 y pagas con 7 exactos. ¿Cuánto te devuelven?",o:["0 monedas","7 monedas","1 moneda"],c:0,pista:"Pagaste lo justo"},
+      ]},
+      {nombre:"Falta", emoji:"❓", retos:[
+        {v:500,p:"Quieres algo de 10 y tienes 6. ¿Cuánto te falta?",o:["4 monedas","16 monedas","6 monedas"],c:0,pista:"10 - 6 es lo que falta"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 10: Necesito o Quiero",
+    categorias:[
+      {nombre:"Comida", emoji:"🍞", retos:[
+        {v:100,p:"El pan para desayunar es algo que...",o:["Necesito 🍞","Solo quiero por capricho","No sirve"],c:0,pista:"Sin comer no puedes vivir"},
+      ]},
+      {nombre:"Juguete", emoji:"🧸", retos:[
+        {v:200,p:"Un peluche nuevo y bonito es algo que...",o:["Quiero (capricho) 🧸","Necesito para vivir","Es comida"],c:0,pista:"Es divertido, pero no obligatorio"},
+      ]},
+      {nombre:"Agua", emoji:"💧", retos:[
+        {v:300,p:"Beber agua todos los días es algo que...",o:["Necesito 💧","Es un capricho","No importa"],c:0,pista:"Tu cuerpo la necesita"},
+      ]},
+      {nombre:"Dulces", emoji:"🍭", retos:[
+        {v:400,p:"Una bolsa enorme de dulces es...",o:["Un capricho 🍭","Una necesidad","Ropa"],c:0,pista:"Rico, pero no necesario"},
+      ]},
+      {nombre:"Abrigo", emoji:"🧥", retos:[
+        {v:500,p:"En invierno con mucho frío, un abrigo es...",o:["Una necesidad 🧥","Un capricho tonto","Comida"],c:0,pista:"Te protege del frío"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 11: El Supermercado",
+    categorias:[
+      {nombre:"Carrito", emoji:"🛒", retos:[
+        {v:100,p:"En el súper pones lo que vas a comprar en...",o:["El carrito 🛒","El bolsillo escondido","La basura"],c:0,pista:"Tiene ruedas y lo empujas"},
+      ]},
+      {nombre:"Caja", emoji:"💳", retos:[
+        {v:200,p:"Para salir del súper con tus cosas, primero debes...",o:["Pagar en la caja 💳","Correr sin pagar","Esconderlas"],c:0,pista:"Siempre se paga"},
+      ]},
+      {nombre:"Oferta", emoji:"🏷️", retos:[
+        {v:300,p:"Una etiqueta de 'oferta' significa que algo está...",o:["Más barato 🏷️","Más caro","Roto"],c:0,pista:"¡Pagas menos!"},
+      ]},
+      {nombre:"Lista", emoji:"📝", retos:[
+        {v:400,p:"Llevar una lista de la compra sirve para...",o:["No olvidar lo importante 📝","Gastar de más","Perder tiempo"],c:0,pista:"Te ayuda a comprar solo lo que necesitas"},
+      ]},
+      {nombre:"Total", emoji:"🧾", retos:[
+        {v:500,p:"Compras pan (3) y leche (2). ¿Cuánto pagas en total?",o:["5 monedas","1 moneda","6 monedas"],c:0,pista:"3 + 2"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 12: Mi Alcancía Crece",
+    categorias:[
+      {nombre:"Empezar", emoji:"🐷", retos:[
+        {v:100,p:"Para empezar a ahorrar, lo primero es...",o:["Guardar la primera moneda 🐷","Gastarlo todo","Esconderte"],c:0,pista:"Todo empieza con una moneda"},
+      ]},
+      {nombre:"Cada día", emoji:"📅", retos:[
+        {v:200,p:"Si guardas 2 monedas al día, en 3 días tendrás...",o:["6 monedas","2 monedas","30 monedas"],c:0,pista:"2 + 2 + 2"},
+      ]},
+      {nombre:"No tocar", emoji:"✋", retos:[
+        {v:300,p:"Para que tu ahorro crezca, lo mejor es...",o:["No sacarlo cada rato ✋","Gastarlo enseguida","Regalarlo todo"],c:0,pista:"Déjalo crecer con paciencia"},
+      ]},
+      {nombre:"Meta", emoji:"🎯", retos:[
+        {v:400,p:"Quieres un juego de 20. Tienes 12. ¿Cuánto te falta ahorrar?",o:["8 monedas","32 monedas","20 monedas"],c:0,pista:"20 - 12"},
+      ]},
+      {nombre:"Lleno", emoji:"🎉", retos:[
+        {v:500,p:"Cuando llenas tu alcancía, lo mejor es...",o:["Comprar tu meta o seguir ahorrando 🎉","Tirarlo","Esconderlo y olvidarlo"],c:0,pista:"¡Lograste tu objetivo!"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 13: Trabajos y Oficios",
+    categorias:[
+      {nombre:"Panadero", emoji:"🥖", retos:[
+        {v:100,p:"¿Quién hace el pan que compramos?",o:["El panadero 🥖","El astronauta","El payaso"],c:0,pista:"Trabaja en la panadería"},
+      ]},
+      {nombre:"Médico", emoji:"🩺", retos:[
+        {v:200,p:"¿Quién nos cura cuando estamos enfermos?",o:["El médico 🩺","El cartero","El jardinero"],c:0,pista:"Lleva bata blanca"},
+      ]},
+      {nombre:"Maestro", emoji:"👩‍🏫", retos:[
+        {v:300,p:"¿Quién te enseña en la escuela?",o:["El maestro 👩‍🏫","El cocinero","El bombero"],c:0,pista:"Está en tu clase cada día"},
+      ]},
+      {nombre:"Granjero", emoji:"🚜", retos:[
+        {v:400,p:"¿Quién cultiva las verduras y cuida los animales?",o:["El granjero 🚜","El piloto","El peluquero"],c:0,pista:"Trabaja en el campo"},
+      ]},
+      {nombre:"Paga", emoji:"💰", retos:[
+        {v:500,p:"¿Qué reciben todos estos trabajadores por su trabajo?",o:["Un sueldo (dinero) 💰","Castigos","Nada"],c:0,pista:"Trabajar se recompensa con dinero"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 14: Comparar Precios",
+    categorias:[
+      {nombre:"Barato", emoji:"🪙", retos:[
+        {v:100,p:"Entre 3 monedas y 7 monedas, ¿qué es más barato?",o:["3 monedas 🪙","7 monedas","Son iguales"],c:0,pista:"El número más pequeño"},
+      ]},
+      {nombre:"Caro", emoji:"💸", retos:[
+        {v:200,p:"Entre 4 y 9 monedas, ¿qué es más caro?",o:["9 monedas 💸","4 monedas","Ninguno"],c:0,pista:"El número más grande cuesta más"},
+      ]},
+      {nombre:"Igual", emoji:"🤝", retos:[
+        {v:300,p:"Dos juguetes iguales cuestan 5 cada uno. Cuestan...",o:["Lo mismo 🤝","Uno más","Uno menos"],c:0,pista:"Mismo precio = igual"},
+      ]},
+      {nombre:"Elegir", emoji:"🤔", retos:[
+        {v:400,p:"Misma galleta a 2 en una tienda y 4 en otra. Compras la de...",o:["2 (más barata) 🤔","4","Ninguna"],c:0,pista:"Ahorras eligiendo la barata"},
+      ]},
+      {nombre:"Ahorrar", emoji:"💚", retos:[
+        {v:500,p:"Comprar lo más barato (si es igual) te ayuda a...",o:["Ahorrar dinero 💚","Perder dinero","Romper la alcancía"],c:0,pista:"Te queda más dinero"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 15: El Cajero y la Tarjeta",
+    categorias:[
+      {nombre:"Cajero", emoji:"🏧", retos:[
+        {v:100,p:"¿De qué máquina sacan los adultos billetes en la calle?",o:["Del cajero 🏧","De la nevera","De la tele"],c:0,pista:"Está en la pared del banco"},
+      ]},
+      {nombre:"Tarjeta", emoji:"💳", retos:[
+        {v:200,p:"La tarjeta sirve para...",o:["Pagar sin monedas 💳","Cortar pan","Jugar"],c:0,pista:"La pasas en la caja"},
+      ]},
+      {nombre:"Clave", emoji:"🔢", retos:[
+        {v:300,p:"La clave secreta de la tarjeta debe ser...",o:["Secreta, no se comparte 🔢","Gritada a todos","Escrita en la frente"],c:0,pista:"¡Es secreta por seguridad!"},
+      ]},
+      {nombre:"Cuenta", emoji:"🏦", retos:[
+        {v:400,p:"La tarjeta saca dinero de tu...",o:["Cuenta del banco 🏦","Mochila","Almohada"],c:0,pista:"El dinero está guardado en el banco"},
+      ]},
+      {nombre:"Cuidado", emoji:"⚠️", retos:[
+        {v:500,p:"Si pagas con tarjeta, igual gastas dinero de verdad. Entonces...",o:["Hay que gastar con cabeza ⚠️","Es gratis","No cuenta"],c:0,pista:"La tarjeta también gasta tu dinero"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 16: Gastos de la Casa",
+    categorias:[
+      {nombre:"Luz", emoji:"💡", retos:[
+        {v:100,p:"Para ahorrar dinero en casa, cuando sales de un cuarto...",o:["Apago la luz 💡","Dejo todo encendido","Rompo la bombilla"],c:0,pista:"La luz encendida cuesta dinero"},
+      ]},
+      {nombre:"Agua", emoji:"🚿", retos:[
+        {v:200,p:"Cerrar el grifo mientras te cepillas los dientes ayuda a...",o:["Ahorrar agua y dinero 🚿","Gastar más","Ensuciar"],c:0,pista:"El agua también se paga"},
+      ]},
+      {nombre:"Comida", emoji:"🍽️", retos:[
+        {v:300,p:"Tirar comida buena a la basura es...",o:["Malgastar dinero 🍽️","Buena idea","Divertido"],c:0,pista:"La comida costó dinero"},
+      ]},
+      {nombre:"Reparar", emoji:"🔧", retos:[
+        {v:400,p:"Si un juguete se rompe un poco, primero conviene...",o:["Intentar arreglarlo 🔧","Tirarlo ya","Comprar 10 nuevos"],c:0,pista:"Arreglar ahorra dinero"},
+      ]},
+      {nombre:"Cuidar", emoji:"💚", retos:[
+        {v:500,p:"Cuidar tus cosas hace que...",o:["Duren más y ahorres 💚","Se rompan","Cuesten más"],c:0,pista:"Lo que cuidas dura más tiempo"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 17: Pagar y Recibir",
+    categorias:[
+      {nombre:"Precio", emoji:"🏷️", retos:[
+        {v:100,p:"El número en la etiqueta de algo es su...",o:["Precio 🏷️","Edad","Peso"],c:0,pista:"Es cuánto cuesta"},
+      ]},
+      {nombre:"Ticket", emoji:"🧾", retos:[
+        {v:200,p:"El papel que te dan al pagar y dice lo que compraste es el...",o:["Ticket o recibo 🧾","Periódico","Mapa"],c:0,pista:"Lo guardas por si acaso"},
+      ]},
+      {nombre:"Exacto", emoji:"🎯", retos:[
+        {v:300,p:"Algo cuesta 5 y das 5 monedas. Pagaste...",o:["Justo, sin vuelto 🎯","De más","De menos"],c:0,pista:"5 = 5"},
+      ]},
+      {nombre:"Vuelto2", emoji:"🔁", retos:[
+        {v:400,p:"Pagas con 20 algo de 14. Te devuelven...",o:["6 monedas","34 monedas","14 monedas"],c:0,pista:"20 - 14"},
+      ]},
+      {nombre:"Revisar", emoji:"👀", retos:[
+        {v:500,p:"Al recibir el vuelto, es bueno...",o:["Contar que esté bien 👀","Salir corriendo","No mirar nunca"],c:0,pista:"Revisa que te dieron lo correcto"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 18: Ideas para Ganar",
+    categorias:[
+      {nombre:"Reciclar", emoji:"♻️", retos:[
+        {v:100,p:"Puedes ganar monedas vendiendo cosas que ya no usas y están...",o:["En buen estado ♻️","Rotas","Sucias"],c:0,pista:"Que otro las pueda usar"},
+      ]},
+      {nombre:"Manualidades", emoji:"✂️", retos:[
+        {v:200,p:"Si haces pulseras bonitas, puedes...",o:["Venderlas 💰","Esconderlas","Tirarlas"],c:0,pista:"La gente paga por cosas lindas"},
+      ]},
+      {nombre:"Servicios", emoji:"🐕", retos:[
+        {v:300,p:"Pasear el perro de un vecino mayor te puede dar...",o:["Una propina 🐕","Un castigo","Nada nunca"],c:0,pista:"Ayudar a veces se recompensa"},
+      ]},
+      {nombre:"Ahorro", emoji:"🐷", retos:[
+        {v:400,p:"Cuando ganas dinero extra, lo más sabio es...",o:["Ahorrar una parte 🐷","Gastarlo todo ya","Perderlo"],c:0,pista:"Guarda algo para después"},
+      ]},
+      {nombre:"Esfuerzo", emoji:"💪", retos:[
+        {v:500,p:"Ganar tu propio dinero te hace sentir...",o:["Orgulloso de tu esfuerzo 💪","Triste","Aburrido"],c:0,pista:"¡Lo lograste tú!"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 19: Donar y Compartir",
+    categorias:[
+      {nombre:"Donar", emoji:"🎁", retos:[
+        {v:100,p:"Dar parte de tu dinero a quien lo necesita se llama...",o:["Donar 🎁","Robar","Esconder"],c:0,pista:"Es ayudar con cariño"},
+      ]},
+      {nombre:"Compartir", emoji:"🤲", retos:[
+        {v:200,p:"Compartir tus cosas con un amigo es...",o:["Algo bonito 🤲","Algo malo","Imposible"],c:0,pista:"Compartir hace felices a todos"},
+      ]},
+      {nombre:"Regalar", emoji:"💝", retos:[
+        {v:300,p:"Ahorrar para hacerle un regalo a alguien es...",o:["Un acto de cariño 💝","Una pérdida","Tonto"],c:0,pista:"Regalar demuestra amor"},
+      ]},
+      {nombre:"Ayudar", emoji:"❤️", retos:[
+        {v:400,p:"Con dinero también podemos...",o:["Ayudar a otros ❤️","Ser egoístas siempre","Hacer daño"],c:0,pista:"El dinero puede hacer el bien"},
+      ]},
+      {nombre:"Gratis", emoji:"😊", retos:[
+        {v:500,p:"Una sonrisa y un abrazo para ayudar a alguien cuestan...",o:["Nada, son gratis 😊","Mucho dinero","Una moneda"],c:0,pista:"Lo mejor a veces es gratis"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 20: El Presupuesto",
+    categorias:[
+      {nombre:"Plan", emoji:"📝", retos:[
+        {v:100,p:"Un presupuesto es un plan de cómo...",o:["Usar tu dinero 📝","Dormir","Correr"],c:0,pista:"Decides en qué gastar antes"},
+      ]},
+      {nombre:"Tengo", emoji:"💰", retos:[
+        {v:200,p:"Tienes 10 monedas. Eso es lo que puedes...",o:["Gastar como máximo 💰","Multiplicar mágicamente","Ignorar"],c:0,pista:"No puedes gastar más de lo que tienes"},
+      ]},
+      {nombre:"Repartir", emoji:"➗", retos:[
+        {v:300,p:"De 10 monedas, guardas 5 y gastas 5. Has...",o:["Repartido bien ➗","Gastado todo","Perdido todo"],c:0,pista:"Mitad ahorro, mitad gasto"},
+      ]},
+      {nombre:"Límite", emoji:"🚧", retos:[
+        {v:400,p:"Si tu plan es gastar 6 y algo cuesta 9, debes...",o:["Esperar o elegir otro 🚧","Comprarlo igual","Gritar"],c:0,pista:"9 pasa tu límite de 6"},
+      ]},
+      {nombre:"Cumplir", emoji:"✅", retos:[
+        {v:500,p:"Seguir tu presupuesto te ayuda a...",o:["No quedarte sin dinero ✅","Perderlo","Gastar de más"],c:0,pista:"El plan te protege"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 21: Cuidar el Dinero",
+    categorias:[
+      {nombre:"Guardar", emoji:"🔒", retos:[
+        {v:100,p:"Tu dinero debe estar guardado en un lugar...",o:["Seguro 🔒","En el suelo","En la basura"],c:0,pista:"Donde no se pierda"},
+      ]},
+      {nombre:"No perder", emoji:"🧐", retos:[
+        {v:200,p:"Para no perder tus monedas, debes...",o:["Tener cuidado y orden 🧐","Tirarlas por ahí","Olvidarlas"],c:0,pista:"El orden ayuda mucho"},
+      ]},
+      {nombre:"Secreto", emoji:"🤫", retos:[
+        {v:300,p:"La clave de la tarjeta de tus papás es...",o:["Un secreto 🤫","Para contar a todos","Un juego"],c:0,pista:"Nunca se comparte"},
+      ]},
+      {nombre:"Engaños", emoji:"🚫", retos:[
+        {v:400,p:"Si alguien que no conoces te pide tu dinero, debes...",o:["Decir no y avisar a un adulto 🚫","Dárselo todo","Esconderte solo"],c:0,pista:"Avisa siempre a alguien de confianza"},
+      ]},
+      {nombre:"Responsable", emoji:"🦸", retos:[
+        {v:500,p:"Cuidar bien tu dinero te hace ser...",o:["Responsable 🦸","Travieso","Olvidadizo"],c:0,pista:"Eres dueño de tus cosas"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 22: Tienda de Mascotas",
+    categorias:[
+      {nombre:"Comida", emoji:"🦴", retos:[
+        {v:100,p:"Si tienes un perro, NECESITAS comprarle...",o:["Comida 🦴","Un avión","Un castillo"],c:0,pista:"Las mascotas comen cada día"},
+      ]},
+      {nombre:"Costo", emoji:"🐶", retos:[
+        {v:200,p:"Tener una mascota cuesta dinero porque hay que...",o:["Alimentarla y cuidarla 🐶","Nada, es gratis","Solo mirarla"],c:0,pista:"Comida, baño, veterinario..."},
+      ]},
+      {nombre:"Veterinario", emoji:"🩺", retos:[
+        {v:300,p:"Cuando la mascota se enferma, la lleva al...",o:["Veterinario 🩺","Cocinero","Mecánico"],c:0,pista:"Es el médico de animales"},
+      ]},
+      {nombre:"Sumar", emoji:"➕", retos:[
+        {v:400,p:"Comida 4 y juguete 3 para tu gato. Total...",o:["7 monedas","1 moneda","43 monedas"],c:0,pista:"4 + 3"},
+      ]},
+      {nombre:"Decidir", emoji:"🤔", retos:[
+        {v:500,p:"Antes de tener mascota, una familia debe pensar si...",o:["Pueden pagar sus gastos 🤔","Es gratis siempre","No importa"],c:0,pista:"Cuidar cuesta dinero y tiempo"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 23: La Feria del Pueblo",
+    categorias:[
+      {nombre:"Boletos", emoji:"🎟️", retos:[
+        {v:100,p:"Para subir a los juegos de la feria necesitas...",o:["Boletos (que cuestan) 🎟️","Nada","Gritar"],c:0,pista:"Se compran con dinero"},
+      ]},
+      {nombre:"Elegir", emoji:"🎡", retos:[
+        {v:200,p:"Tienes para 2 juegos pero hay 5. Debes...",o:["Elegir tus favoritos 🎡","Subir a todos gratis","Llorar"],c:0,pista:"No alcanza para todos"},
+      ]},
+      {nombre:"Algodón", emoji:"🍬", retos:[
+        {v:300,p:"Algodón de azúcar 2 y palomitas 2. Total...",o:["4 monedas","2 monedas","22 monedas"],c:0,pista:"2 + 2"},
+      ]},
+      {nombre:"Guardar", emoji:"🐷", retos:[
+        {v:400,p:"Si te sobra dinero en la feria, lo mejor es...",o:["Guardarlo 🐷","Tirarlo","Gastarlo en lo que sea"],c:0,pista:"Ahorra lo que sobra"},
+      ]},
+      {nombre:"Disfrutar", emoji:"😄", retos:[
+        {v:500,p:"Gastar con un plan en la feria te deja...",o:["Disfrutar sin quedarte sin nada 😄","Triste","Sin amigos"],c:0,pista:"Diversión + cabeza = feliz"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 24: Más Mates con Dinero",
+    categorias:[
+      {nombre:"Dobles", emoji:"✖️", retos:[
+        {v:100,p:"El doble de 3 monedas es...",o:["6 monedas","3 monedas","9 monedas"],c:0,pista:"3 + 3"},
+      ]},
+      {nombre:"Mitades", emoji:"½", retos:[
+        {v:200,p:"La mitad de 10 monedas es...",o:["5 monedas","10 monedas","2 monedas"],c:0,pista:"Repartir 10 en dos partes iguales"},
+      ]},
+      {nombre:"Grupos", emoji:"👥", retos:[
+        {v:300,p:"2 grupos de 5 monedas son en total...",o:["10 monedas","7 monedas","2 monedas"],c:0,pista:"5 + 5"},
+      ]},
+      {nombre:"Repartir", emoji:"➗", retos:[
+        {v:400,p:"Reparte 6 monedas entre 2 amigos. A cada uno le toca...",o:["3 monedas","6 monedas","1 moneda"],c:0,pista:"6 dividido en 2"},
+      ]},
+      {nombre:"Total", emoji:"💯", retos:[
+        {v:500,p:"Tienes 3 billetes de 10. Eso es...",o:["30 monedas","13 monedas","3 monedas"],c:0,pista:"10 + 10 + 10"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 25: Compras Inteligentes",
+    categorias:[
+      {nombre:"Pensar", emoji:"🧠", retos:[
+        {v:100,p:"Antes de comprar algo, es bueno...",o:["Pensar si lo necesito 🧠","Comprar sin pensar","Cerrar los ojos"],c:0,pista:"Piensa antes de gastar"},
+      ]},
+      {nombre:"Calidad", emoji:"⭐", retos:[
+        {v:200,p:"A veces lo más barato se rompe rápido. Entonces conviene mirar la...",o:["Calidad ⭐","Solo el color","Nada"],
+        c:0,pista:"Que dure vale la pena"},
+      ]},
+      {nombre:"Esperar", emoji:"⏳", retos:[
+        {v:300,p:"Si dudas si comprar algo, puedes...",o:["Esperar un día y pensarlo ⏳","Comprar corriendo","Comprar 5"],c:0,pista:"La paciencia evita errores"},
+      ]},
+      {nombre:"Comparar", emoji:"🔍", retos:[
+        {v:400,p:"Mirar precios en varias tiendas se llama...",o:["Comparar 🔍","Copiar","Esconder"],c:0,pista:"Buscas el mejor precio"},
+      ]},
+      {nombre:"Listo", emoji:"😎", retos:[
+        {v:500,p:"Un comprador inteligente gasta...",o:["Con cabeza y sin prisa 😎","Todo de golpe","Sin mirar"],c:0,pista:"Piensa, compara y decide"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 26: El Banco por Dentro",
+    categorias:[
+      {nombre:"Ahorrar", emoji:"🏦", retos:[
+        {v:100,p:"La gente lleva su dinero al banco para...",o:["Guardarlo seguro 🏦","Quemarlo","Comerlo"],c:0,pista:"Es un lugar muy seguro"},
+      ]},
+      {nombre:"Cuenta", emoji:"📒", retos:[
+        {v:200,p:"El lugar del banco donde está tu dinero se llama...",o:["Cuenta 📒","Cajón","Caja de zapatos"],c:0,pista:"Tienes una a tu nombre"},
+      ]},
+      {nombre:"Interés", emoji:"📈", retos:[
+        {v:300,p:"Si dejas dinero ahorrado mucho tiempo, el banco puede darte...",o:["Un poquito extra 📈","Un susto","Nada nunca"],c:0,pista:"Crece un poco con el tiempo"},
+      ]},
+      {nombre:"Préstamo", emoji:"🤝", retos:[
+        {v:400,p:"Cuando el banco te presta dinero, después debes...",o:["Devolverlo 🤝","Quedártelo","Esconderlo"],c:0,pista:"Prestado se devuelve"},
+      ]},
+      {nombre:"Seguro", emoji:"🔒", retos:[
+        {v:500,p:"Lo mejor del banco es que tu dinero está...",o:["Protegido 🔒","En peligro","Perdido"],c:0,pista:"Por eso confiamos en él"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 27: Mi Negocio de Limonada",
+    categorias:[
+      {nombre:"Comprar", emoji:"🍋", retos:[
+        {v:100,p:"Para hacer limonada primero compras...",o:["Limones y azúcar 🍋","Piedras","Hojas"],c:0,pista:"Los ingredientes cuestan dinero"},
+      ]},
+      {nombre:"Vender", emoji:"🥤", retos:[
+        {v:200,p:"Ganas dinero cuando alguien...",o:["Compra un vaso 🥤","Solo mira","Se va"],c:0,pista:"Solo al pagar"},
+      ]},
+      {nombre:"Ganancia", emoji:"📈", retos:[
+        {v:300,p:"Gastaste 3 en limones y vendiste por 8. Ganaste...",o:["5 monedas","11 monedas","3 monedas"],c:0,pista:"8 - 3"},
+      ]},
+      {nombre:"Precio", emoji:"🏷️", retos:[
+        {v:400,p:"Si nadie compra porque es muy caro, debes...",o:["Bajar un poco el precio 🏷️","Subirlo más","Cerrar enfadado"],c:0,pista:"Un precio justo vende más"},
+      ]},
+      {nombre:"Reinvertir", emoji:"🔄", retos:[
+        {v:500,p:"Con tu ganancia, una idea lista es...",o:["Comprar más limones para vender más 🔄","Tirarla","Esconderla y parar"],c:0,pista:"Reinvertir hace crecer tu negocio"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 28: Dinero y Tiempo",
+    categorias:[
+      {nombre:"Semana", emoji:"📅", retos:[
+        {v:100,p:"Ahorras 5 a la semana. En 2 semanas tendrás...",o:["10 monedas","5 monedas","2 monedas"],c:0,pista:"5 + 5"},
+      ]},
+      {nombre:"Mes", emoji:"🗓️", retos:[
+        {v:200,p:"Si guardas 10 cada semana, en un mes (4 semanas) tendrás...",o:["40 monedas","14 monedas","4 monedas"],c:0,pista:"10 cuatro veces"},
+      ]},
+      {nombre:"Paciencia", emoji:"⏳", retos:[
+        {v:300,p:"Las cosas caras se compran ahorrando...",o:["Poco a poco ⏳","En un segundo","Sin esfuerzo"],c:0,pista:"El tiempo ayuda a juntar"},
+      ]},
+      {nombre:"Meta", emoji:"🎯", retos:[
+        {v:400,p:"Quieres algo de 40 y ahorras 10 por semana. Tardarás...",o:["4 semanas 🎯","1 semana","40 semanas"],c:0,pista:"40 dividido en 10"},
+      ]},
+      {nombre:"Constancia", emoji:"💪", retos:[
+        {v:500,p:"El secreto de ahorrar es hacerlo...",o:["Siempre, sin rendirse 💪","Una sola vez","Nunca"],c:0,pista:"Un poquito cada vez"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 29: Repaso de Campeones",
+    categorias:[
+      {nombre:"Ahorro", emoji:"🐷", retos:[
+        {v:100,p:"Para comprar algo caro lo mejor es...",o:["Ahorrar 🐷","Llorar","Olvidarlo"],c:0,pista:"Lo vimos muchas veces"},
+      ]},
+      {nombre:"Necesito", emoji:"🍎", retos:[
+        {v:200,p:"La comida es algo que...",o:["Necesito 🍎","Es capricho","No sirve"],c:0,pista:"Sin ella no vivimos"},
+      ]},
+      {nombre:"Banco", emoji:"🏦", retos:[
+        {v:300,p:"El dinero está seguro en el...",o:["Banco 🏦","Charco","Árbol"],c:0,pista:"Lugar seguro famoso"},
+      ]},
+      {nombre:"Ganar", emoji:"💪", retos:[
+        {v:400,p:"Los adultos ganan dinero...",o:["Trabajando 💪","Durmiendo","Saltando"],c:0,pista:"Van al trabajo"},
+      ]},
+      {nombre:"Compartir", emoji:"❤️", retos:[
+        {v:500,p:"Con dinero también podemos ayudar a otros...",o:["Donando ❤️","Siendo egoístas","Escondiéndolo"],c:0,pista:"Compartir es bonito"},
+      ]},
+    ]
+  },
+  {
+    titulo:"Tablero 30: ¡Gran Maestro del Dinero!",
+    categorias:[
+      {nombre:"Plan", emoji:"📝", retos:[
+        {v:100,p:"Antes de gastar, un maestro del dinero hace un...",o:["Plan o presupuesto 📝","Berrinche","Dibujo de gatos"],c:0,pista:"Decides antes de gastar"},
+      ]},
+      {nombre:"Mates", emoji:"➕", retos:[
+        {v:200,p:"Tienes 25 y gastas 10. Te quedan...",o:["15 monedas","35 monedas","10 monedas"],c:0,pista:"25 - 10"},
+      ]},
+      {nombre:"Sabio", emoji:"🧠", retos:[
+        {v:300,p:"Un capricho muy caro que no puedes pagar...",o:["Lo dejo o ahorro 🧠","Lo cojo sin pagar","Lloro fuerte"],c:0,pista:"Espera y ahorra"},
+      ]},
+      {nombre:"Triple", emoji:"✖️", retos:[
+        {v:400,p:"El triple de 4 monedas es...",o:["12 monedas","8 monedas","4 monedas"],c:0,pista:"4 + 4 + 4"},
+      ]},
+      {nombre:"Maestro", emoji:"🏆", retos:[
+        {v:500,p:"El gran secreto del dinero es:",o:["Ahorrar, gastar con cabeza y compartir 🏆","Gastarlo todo ya","Tirarlo"],c:0,pista:"¡Todo lo que aprendiste junto!"},
+      ]},
+    ]
+  },
+];
+
+/* ====================== ESTADO ====================== */
+let puntos = 0;
+let tableroActual = 0;
+let celdasResueltas = 0;        // en el tablero actual
+let totalRetos = 0;
+let retosResueltosTotal = 0;
+let aciertosSeguidos = 0;
+let maxRacha = 0;
+let pistasUsadas = 0;
+let intentosEnReto = 0;
+
+TABLEROS.forEach(t=>t.categorias.forEach(c=>totalRetos+=c.retos.length));
+
+const logros = {
+  primerAcierto:{nombre:"¡Primera Moneda!", icono:"🪙", desbloqueado:false},
+  racha3:{nombre:"Racha de Oro", icono:"🔥", desbloqueado:false},
+  sinPistas:{nombre:"Mente Brillante", icono:"💡", desbloqueado:false},
+  tablero1:{nombre:"Primer Tablero", icono:"🎯", desbloqueado:false},
+  ricoExperto:{nombre:"Experto del Dinero", icono:"🏆", desbloqueado:false},
+};
+
+/* ====================== ELEMENTOS ====================== */
+const $ = id => document.getElementById(id);
+const tableroEl = $('tablero');
+const overlay = $('overlay');
+
+/* ====================== LÓGICA ====================== */
+function iniciarJuego(){
+  asegurarAudio();
+  $('pantalla-inicio').classList.add('oculto');
+  $('pantalla-final').classList.add('oculto');
+  $('juego').classList.remove('oculto');
+  puntos=0; tableroActual=0; retosResueltosTotal=0; aciertosSeguidos=0;
+  maxRacha=0; pistasUsadas=0;
+  Object.values(logros).forEach(l=>l.desbloqueado=false);
+  actualizarPuntos(0);
+  renderLogrosHUD();
+  cargarTablero();
+}
+
+function cargarTablero(){
+  const t = TABLEROS[tableroActual];
+  celdasResueltas = 0;
+  $('titulo-tablero').textContent = t.titulo;
+  $('nivel-info').textContent = `Tablero ${tableroActual+1} de ${TABLEROS.length}`;
+  $('mision').textContent = "Tu misión: toca una casilla y resuelve el reto 👆";
+  // reset estrellas del tablero
+  document.querySelectorAll('#estrellas-hud .estrella').forEach(e=>{e.classList.remove('llena');});
+  // construir grid
+  tableroEl.innerHTML='';
+  tableroEl.style.gridTemplateColumns = `repeat(${t.categorias.length},1fr)`;
+  // fila de categorías
+  t.categorias.forEach(cat=>{
+    const c = document.createElement('div');
+    c.className='cat';
+    c.innerHTML=`<span class="emoji">${cat.emoji}</span>${cat.nombre}`;
+    tableroEl.appendChild(c);
+  });
+  // filas de valores (asumimos 1 reto por categoría aquí)
+  const maxFilas = Math.max(...t.categorias.map(c=>c.retos.length));
+  for(let f=0; f<maxFilas; f++){
+    t.categorias.forEach((cat,ci)=>{
+      const reto = cat.retos[f];
+      const celda = document.createElement('div');
+      if(reto){
+        celda.className='celda';
+        celda.textContent = reto.v;
+        celda.addEventListener('pointerdown', ()=>{
+          sonClick();
+          abrirReto(cat, reto, celda);
+        });
+      }else{
+        celda.className='celda usada'; celda.textContent='—';
+      }
+      tableroEl.appendChild(celda);
+    });
+  }
+}
+
+let celdaSeleccionada = null;
+let retoActual = null;
+function abrirReto(cat, reto, celda){
+  if(celda.classList.contains('usada')) return;
+  celdaSeleccionada = celda;
+  retoActual = reto;
+  intentosEnReto = 0;
+  $('carta-cat').textContent = `${cat.emoji} ${cat.nombre}`;
+  $('carta-valor').textContent = `${reto.v} pts`;
+  $('pregunta').textContent = reto.p;
+  const cont = $('opciones');
+  cont.innerHTML='';
+  // opciones barajadas pero recordando la correcta
+  const indices = reto.o.map((_,i)=>i);
+  for(let i=indices.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[indices[i],indices[j]]=[indices[j],indices[i]];}
+  indices.forEach(idx=>{
+    const b=document.createElement('button');
+    b.className='opcion';
+    b.textContent=reto.o[idx];
+    b.addEventListener('pointerdown',()=>responder(idx, b));
+    cont.appendChild(b);
+  });
+  overlay.classList.add('activo');
+}
+
+function responder(idx, boton){
+  if(boton.disabled) return;
+  const esCorrecto = (idx === retoActual.c);
+  if(esCorrecto){
+    boton.classList.add('ok');
+    document.querySelectorAll('.opcion').forEach(b=>b.disabled=true);
+    sonAcierto(); sonMoneda();
+    // puntos: si acertó al primer intento gana el valor completo, si no, la mitad
+    const ganado = intentosEnReto===0 ? retoActual.v : Math.round(retoActual.v/2);
+    actualizarPuntos(ganado);
+    aciertosSeguidos++; maxRacha=Math.max(maxRacha,aciertosSeguidos);
+    if(intentosEnReto>0) pistasUsadas++;
+    feedback(true, `¡Genial! +${ganado} 🪙`);
+    // estrella por reto del tablero
+    if(celdasResueltas < 3) ganarEstrellaHUD(celdasResueltas);
+    celdasResueltas++; retosResueltosTotal++;
+    revisarLogros();
+    setTimeout(cerrarReto, 1100);
+  }else{
+    intentosEnReto++;
+    boton.classList.add('mal');
+    boton.disabled=true;
+    aciertosSeguidos=0;
+    sonError();
+    feedback(false, retoActual.pista ? "💡 Pista: "+retoActual.pista : null);
+  }
+}
+
+function cerrarReto(){
+  overlay.classList.remove('activo');
+  if(celdaSeleccionada){
+    celdaSeleccionada.classList.add('usada');
+    celdaSeleccionada.textContent='✅';
+  }
+  // ¿tablero completo?
+  const total = TABLEROS[tableroActual].categorias.reduce((a,c)=>a+c.retos.length,0);
+  if(celdasResueltas >= total){
+    if(tableroActual===0) desbloquearLogro('tablero1');
+    setTimeout(siguienteTablero, 600);
+  }
+}
+
+function siguienteTablero(){
+  tableroActual++;
+  if(tableroActual >= TABLEROS.length){
+    terminarJuego();
+  }else{
+    feedback(true,`¡Tablero superado! 🎉\nVamos al ${tableroActual+1}`);
+    setTimeout(cargarTablero, 1200);
+  }
+}
+
+function terminarJuego(){
+  if(pistasUsadas===0) desbloquearLogro('sinPistas');
+  desbloquearLogro('ricoExperto');
+  sonGanar();
+  $('juego').classList.add('oculto');
+  $('pantalla-final').classList.remove('oculto');
+  $('puntos-final').textContent = `Conseguiste ${puntos} monedas 🪙`;
+  let msg;
+  if(puntos>=35000) msg="¡Eres todo un GRAN MAESTRO del dinero! Sabes ahorrar, gastar con cabeza y compartir. 🌟";
+  else if(puntos>=20000) msg="¡Muy bien! Ya sabes mucho sobre el dinero. Sigue practicando el ahorro 🐷";
+  else msg="¡Buen trabajo! Cada moneda cuenta. ¿Lo intentas otra vez para mejorar? 💪";
+  $('mensaje-final').textContent = msg;
+  // medallas
+  const cont = $('medallas-finales'); cont.innerHTML='';
+  Object.values(logros).forEach(l=>{
+    const d=document.createElement('div');
+    d.className='medalla'+(l.desbloqueado?' ganada':'');
+    d.innerHTML=`<span class="ic">${l.icono}</span>${l.nombre}`;
+    cont.appendChild(d);
+  });
+}
+
+/* ====================== GAMIFICACIÓN ====================== */
+function actualizarPuntos(cant){
+  puntos += cant;
+  const m = $('marcador-puntos');
+  m.textContent = puntos;
+  if(cant>0){ m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); }
+}
+function ganarEstrellaHUD(i){
+  const estrellas = document.querySelectorAll('#estrellas-hud .estrella');
+  if(estrellas[i]){ estrellas[i].classList.add('llena'); }
+}
+function feedback(ok, msg){
+  const b=$('burbuja-feedback');
+  if(ok){
+    const pos=['¡Genial! 🌟','¡Lo lograste! 🎉','¡Eso es! 👏','¡Súper! 💰'];
+    b.textContent = msg || pos[Math.floor(Math.random()*pos.length)];
+    b.className='ok';
+  }else{
+    const pis=['¡Casi! Prueba otra vez 💪','Mmm, piensa bien 🤔','¡Ya casi! Mira de nuevo 👀'];
+    b.textContent = msg || pis[Math.floor(Math.random()*pis.length)];
+    b.className='pista';
+  }
+  b.classList.add('visible');
+  clearTimeout(b._t);
+  b._t=setTimeout(()=>b.classList.remove('visible'), msg && msg.length>30 ? 2400 : 1600);
+}
+function revisarLogros(){
+  if(retosResueltosTotal>=1) desbloquearLogro('primerAcierto');
+  if(maxRacha>=3) desbloquearLogro('racha3');
+}
+function desbloquearLogro(clave){
+  const l=logros[clave];
+  if(!l || l.desbloqueado) return;
+  l.desbloqueado=true;
+  sonLogro();
+  const n=$('logro-noti');
+  n.innerHTML=`${l.icono} ¡Medalla desbloqueada!<br>${l.nombre}`;
+  n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'), 2600);
+  renderLogrosHUD();
+}
+function renderLogrosHUD(){
+  const cont=$('panel-logros'); cont.innerHTML='';
+  Object.values(logros).forEach(l=>{
+    const s=document.createElement('span');
+    s.className='mini-logro'+(l.desbloqueado?' on':'');
+    s.textContent=l.icono; s.title=l.nombre;
+    cont.appendChild(s);
+  });
+}
+
+/* ====================== SONIDO TOGGLE ====================== */
+function toggleSonido(){
+  sonidoOn=!sonidoOn;
+  const txt = sonidoOn ? '🔊' : '🔇';
+  $('btn-mute').textContent = txt;
+  $('btn-sonido-inicio').textContent = sonidoOn ? '🔊 Sonido: Activado' : '🔇 Sonido: Apagado';
+  if(sonidoOn) sonClick();
+}
+
+/* ====================== EVENTOS ====================== */
+$('btn-jugar').addEventListener('pointerdown', ()=>{ sonClick(); iniciarJuego(); });
+$('btn-otra-vez').addEventListener('pointerdown', ()=>{ sonClick(); iniciarJuego(); });
+$('btn-mute').addEventListener('pointerdown', toggleSonido);
+$('btn-sonido-inicio').addEventListener('pointerdown', toggleSonido);
+$('btn-reiniciar').addEventListener('pointerdown', ()=>{
+  sonClick();
+  $('juego').classList.add('oculto');
+  $('pantalla-inicio').classList.remove('oculto');
+  overlay.classList.remove('activo');
+});
+
+/* nubes decorativas */
+['☁️','💵','🪙','💰','⭐','🐷'].forEach((e,i)=>{
+  const n=document.createElement('div');
+  n.className='nube'; n.textContent=e;
+  n.style.left=(10+i*16)+'%'; n.style.top=(8+(i%3)*28)+'%';
+  document.body.appendChild(n);
+});
+</script>
+</body>
+</html>
